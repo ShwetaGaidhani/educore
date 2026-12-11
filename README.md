@@ -166,7 +166,8 @@ educore/
 │   ├── 07_student_login_portal_and_course.png
 │   ├── 08_swagger_ui_students_api_200.png
 │   ├── 09_swagger_ui_student_rbac_403.png
-│   └── 10_swagger_ui_enrollment_stats_200.png
+│   ├── 10_swagger_ui_enrollment_stats_200.png
+│   └── 11_live_railway_production_deployment.png
 ├── postman/
 │   └── EduCore.postman_collection.json
 ├── scripts/
@@ -276,9 +277,10 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 Interactive UI and API documentation are available at:
-- **EduCore Web Dashboard (Frontend)**: `http://localhost:8000/`
-- **Swagger UI**: `http://localhost:8000/docs`
-- **ReDoc**: `http://localhost:8000/redoc`
+- **Live Cloud Deployment (Railway)**: https://educore-api-production-01a08153.up.railway.app/ (Swagger UI: https://educore-api-production-01a08153.up.railway.app/docs)
+- **Local Web Dashboard (Frontend)**: `http://localhost:8000/`
+- **Local Swagger UI**: `http://localhost:8000/docs`
+- **Local ReDoc**: `http://localhost:8000/redoc`
 - **Health Check**: `http://localhost:8000/health`
 
 ### Production / Cloud Deployment (`Docker`, `Railway`, `Render`)
@@ -457,6 +459,7 @@ Test markers:
   8. **Swagger UI — Students API (`200 OK`)**: [08_swagger_ui_students_api_200.png](output/08_swagger_ui_students_api_200.png)
   9. **Swagger UI — Student RBAC Enforcement (`403 Forbidden`)**: [09_swagger_ui_student_rbac_403.png](output/09_swagger_ui_student_rbac_403.png)
   10. **Swagger UI — Enrollment Statistics (`200 OK`)**: [10_swagger_ui_enrollment_stats_200.png](output/10_swagger_ui_enrollment_stats_200.png)
+  11. **Live Railway Cloud Production Deployment**: [11_live_railway_production_deployment.png](output/11_live_railway_production_deployment.png)
 
   ![EduCore Login Role Selection](output/01_login_portal_admin_student_selector.png)
 
