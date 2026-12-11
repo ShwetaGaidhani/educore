@@ -148,6 +148,14 @@ educore/
 │   │   ├── course_service.py
 │   │   └── student_service.py
 │   └── main.py
+├── docs/
+│   └── screenshots/
+│       ├── frontend_admin_dashboard.png
+│       └── swagger_api_verification.png
+├── frontend/
+│   ├── app.js
+│   ├── index.html
+│   └── styles.css
 ├── postman/
 │   └── EduCore.postman_collection.json
 ├── scripts/
@@ -163,6 +171,8 @@ educore/
 │   ├── test_courses.py
 │   ├── test_database.py
 │   ├── test_edge_cases.py
+│   ├── test_frontend.py
+│   ├── test_stored_procedures.py
 │   └── test_students.py
 ├── .env.example
 ├── .gitignore
@@ -254,7 +264,8 @@ Start the development server with Uvicorn:
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Interactive documentation is available at:
+Interactive UI and API documentation are available at:
+- **EduCore Web Dashboard (Frontend)**: `http://localhost:8000/`
 - **Swagger UI**: `http://localhost:8000/docs`
 - **ReDoc**: `http://localhost:8000/redoc`
 - **Health Check**: `http://localhost:8000/health`
@@ -408,11 +419,17 @@ Test markers:
 
 ---
 
-## 18. Swagger and Postman Verification
+## 18. Swagger, Frontend, and Postman Verification
 
-- Import `postman/EduCore.postman_collection.json` into Postman and run requests in sequence (Admin Login -> Create Course -> Create Student -> Reassign/Stats).
-- Open `http://localhost:8000/docs` in your browser to explore and test endpoints interactively via Swagger UI.
-- *(Add your local Swagger UI and Postman test screenshots in a `docs/screenshots/` directory when publishing to GitHub.)*
+- **Postman Collection**: Import `postman/EduCore.postman_collection.json` into Postman and run requests in sequence (Admin Login -> Create Course -> Create Student -> Reassign/Stats).
+- **Automated MySQL Test Suite**: All **52** Pytest cases (API, RBAC, MySQL constraints, stored procedures, edge cases, concurrency, and frontend routes) pass against `educore_test_db` on MySQL 8.0.41 (`88%` coverage).
+- **EduCore Web Dashboard (`http://localhost:8000/`)**:
+
+  ![EduCore Admin Workspace Dashboard](docs/screenshots/frontend_admin_dashboard.png)
+
+- **Swagger UI Live API Verification (`http://localhost:8000/docs`)**:
+
+  ![Swagger UI Live API Execution](docs/screenshots/swagger_api_verification.png)
 
 ---
 

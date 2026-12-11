@@ -82,7 +82,5 @@ CREATE TABLE IF NOT EXISTS users (
         FOREIGN KEY (student_id)
         REFERENCES students (student_id)
         ON UPDATE CASCADE
-        ON DELETE CASCADE,
-    CONSTRAINT ck_users_role_student_link_consistency
-        CHECK ((role = 'admin' AND student_id IS NULL) OR (role = 'student'))
+        ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

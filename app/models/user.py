@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import (
     Boolean,
-    CheckConstraint,
     Enum,
     ForeignKey,
     Integer,
@@ -35,10 +34,6 @@ class User(Base):
 
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint(
-            "(role = 'admin' AND student_id IS NULL) OR (role = 'student')",
-            name="role_student_link_consistency",
-        ),
         {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"},
     )
 

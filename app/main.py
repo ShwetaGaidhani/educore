@@ -2,10 +2,13 @@
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import AsyncGenerator, Dict
 
 from fastapi import Depends, FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -21,6 +24,7 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
 logger = logging.getLogger("educore")
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
 
 def seed_default_admin_if_enabled() -> None:
@@ -101,6 +105,21 @@ def create_application() -> FastAPI:
     def health_check(db: Session = Depends(get_db)) -> Dict[str, str]:
         db.execute(text("SELECT 1"))
         return {"status": "healthy", "service": "educore", "database": "connected"}
+
+    if FRONTEND_DIR.is_dir():
+        application.mount(
+            "/static",
+            StaticFiles(directory=str(FRONTEND_DIR)),
+            name="frontend-static",
+        )
+
+        @application.get(
+            "/",
+            include_in_schema=False,
+            status_code=status.HTTP_200_OK,
+        )
+        def serve_frontend() -> FileResponse:
+            return FileResponse(FRONTEND_DIR / "index.html")
 
     return application
 

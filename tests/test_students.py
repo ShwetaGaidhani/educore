@@ -108,6 +108,7 @@ def test_update_student_preserves_course_and_other_students(
 
     # Linked user email stays in sync
     db_session.expire_all()
+    db_session.rollback()
     refreshed_user = db_session.scalar(
         select(User).where(User.student_id == student.student_id)
     )

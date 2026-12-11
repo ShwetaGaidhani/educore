@@ -122,10 +122,6 @@ def upgrade() -> None:
             server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
-        sa.CheckConstraint(
-            "(role = 'admin' AND student_id IS NULL) OR (role = 'student')",
-            name="role_student_link_consistency",
-        ),
         sa.ForeignKeyConstraint(
             ["student_id"],
             ["students.student_id"],

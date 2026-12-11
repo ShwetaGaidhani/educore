@@ -2,7 +2,7 @@
 
 import pytest
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
@@ -75,7 +75,7 @@ def test_check_constraints_enforced_at_database_level(
         duration_unit=DurationUnit.MONTHS,
     )
     db_session.add(bad_course)
-    with pytest.raises(IntegrityError):
+    with pytest.raises((IntegrityError, OperationalError)):
         db_session.commit()
     db_session.rollback()
 

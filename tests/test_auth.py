@@ -41,6 +41,8 @@ def test_register_student_account_success(
     assert data["student"]["phone"] == "+919876543219"
     assert data["student"]["course"]["course_code"] == sample_course.course_code
 
+    db_session.expire_all()
+    db_session.rollback()
     assert db_session.scalar(select(func.count(Student.student_id))) == 1
     assert db_session.scalar(select(func.count(User.user_id))) == 1
 
@@ -102,6 +104,8 @@ def test_register_admin_role_rejected_prevents_privilege_escalation(
         },
     )
     assert response.status_code == 403
+    db_session.expire_all()
+    db_session.rollback()
     assert db_session.scalar(select(func.count(User.user_id))) == 0
     assert db_session.scalar(select(func.count(Student.student_id))) == 0
 
@@ -122,6 +126,8 @@ def test_register_invalid_course_rolls_back_atomically(
         },
     )
     assert response.status_code == 404
+    db_session.expire_all()
+    db_session.rollback()
     assert db_session.scalar(select(func.count(Student.student_id))) == 0
     assert db_session.scalar(select(func.count(User.user_id))) == 0
 
