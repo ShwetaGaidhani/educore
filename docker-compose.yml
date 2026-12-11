@@ -1,0 +1,44 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: educore-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: educore_db
+      MYSQL_USER: educore_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-educore_secure_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-educore_root_password}
+    ports:
+      - "3306:3306"
+    volumes:
+      - educore_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-educore_root_password}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: educore-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      DATABASE_URL: mysql+pymysql://educore_user:${MYSQL_PASSWORD:-educore_secure_password}@mysql:3306/educore_db?charset=utf8mb4
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-replace_this_with_a_64_char_random_secret_before_production_use}
+      SEED_DEFAULT_ADMIN: ${SEED_DEFAULT_ADMIN:-true}
+      DEFAULT_ADMIN_USERNAME: ${DEFAULT_ADMIN_USERNAME:-admin}
+      DEFAULT_ADMIN_EMAIL: ${DEFAULT_ADMIN_EMAIL:-admin@educore.example.com}
+      DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:-AdminPass123!}
+      SEED_SAMPLE_COURSES: ${SEED_SAMPLE_COURSES:-true}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+    ports:
+      - "8000:8000"
+
+volumes:
+  educore_mysql_data:

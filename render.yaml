@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: educore-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: SEED_DEFAULT_ADMIN
+        value: "true"
+      - key: DEFAULT_ADMIN_USERNAME
+        value: admin
+      - key: DEFAULT_ADMIN_EMAIL
+        value: admin@educore.example.com
+      - key: DEFAULT_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_SAMPLE_COURSES
+        value: "true"
+      - key: CORS_ORIGINS
+        value: "*"

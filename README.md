@@ -281,6 +281,13 @@ Interactive UI and API documentation are available at:
 - **ReDoc**: `http://localhost:8000/redoc`
 - **Health Check**: `http://localhost:8000/health`
 
+### Production / Cloud Deployment (`Docker`, `Railway`, `Render`)
+- **Docker Compose (API + MySQL 8.0)**:
+  ```bash
+  docker compose up --build -d
+  ```
+- **Railway / Render**: Ready via `Dockerfile`, `railway.toml`, `render.yaml`, and `scripts/entrypoint.py` (automatically waits for MySQL, runs `alembic upgrade head`, seeds optional demo courses/admin, and normalizes `mysql://` URLs to `mysql+pymysql://`).
+
 ---
 
 ## 14. API Endpoints

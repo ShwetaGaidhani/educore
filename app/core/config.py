@@ -1,10 +1,19 @@
 """Application settings loaded from environment variables via Pydantic Settings."""
 
+import os
 from functools import lru_cache
 from typing import List
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def normalize_mysql_url(url: str) -> str:
+    """Ensure standard mysql:// URLs use the PyMySQL driver."""
+    cleaned = url.strip()
+    if cleaned.startswith("mysql://"):
+        return "mysql+pymysql://" + cleaned[len("mysql://"):]
+    return cleaned
 
 
 class Settings(BaseSettings):
@@ -46,6 +55,20 @@ class Settings(BaseSettings):
     DEFAULT_ADMIN_PASSWORD: str = "ChangeMeAdmin123!"
 
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8000"
+
+    @field_validator("DATABASE_URL", "TEST_DATABASE_URL")
+    @classmethod
+    def normalize_database_urls(cls, v: str) -> str:
+        return normalize_mysql_url(v)
+
+    @model_validator(mode="after")
+    def fallback_to_paas_mysql_url(self) -> "Settings":
+        """Support Railway/PaaS MYSQL_URL when DATABASE_URL is not explicitly set."""
+        if "DATABASE_URL" not in os.environ:
+            paas_url = os.getenv("MYSQL_URL") or os.getenv("MYSQL_PUBLIC_URL")
+            if paas_url:
+                self.DATABASE_URL = normalize_mysql_url(paas_url)
+        return self
 
     @field_validator("CORS_ORIGINS")
     @classmethod

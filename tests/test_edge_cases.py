@@ -151,3 +151,17 @@ def test_health_endpoint(client: TestClient) -> None:
     assert resp.status_code == 200
     assert resp.json()["status"] == "healthy"
     assert resp.json()["database"] == "connected"
+
+
+@pytest.mark.positive
+def test_mysql_url_normalization_for_cloud_paas() -> None:
+    from app.core.config import normalize_mysql_url
+
+    assert (
+        normalize_mysql_url("mysql://user:pass@host:3306/railway")
+        == "mysql+pymysql://user:pass@host:3306/railway"
+    )
+    assert (
+        normalize_mysql_url("mysql+pymysql://user:pass@host:3306/db")
+        == "mysql+pymysql://user:pass@host:3306/db"
+    )
