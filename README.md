@@ -1,0 +1,424 @@
+# EduCore – Student and Course Management System
+
+## 1. Project Introduction
+
+**EduCore** is a production-grade, secure, and modular RESTful backend application for managing academic courses, student enrollments, and role-based user access. Built with **FastAPI**, **SQLAlchemy 2.0 ORM**, **MySQL 8.0**, **Alembic**, **Pydantic v2**, **bcrypt**, and **JWT**, it enforces strict relational integrity, atomic database transactions, centralized error handling, and comprehensive automated testing.
+
+---
+
+## 2. Problem Statement
+
+Educational institutions and training academies frequently struggle with fragmented student and course records that lack referential integrity, leading to orphaned student records, accidental deletion of active courses, duplicate enrollments, weak validation, and unauthorized access to student PII. EduCore solves these challenges by enforcing relational database constraints, transactional safety, strict input validation, and role-based access control (RBAC).
+
+---
+
+## 3. Project Objectives
+
+- Enforce a normalized relational database schema in MySQL with explicit primary keys, foreign keys, unique constraints, check constraints, and indexes.
+- Support full Student and Course lifecycle management including search, filtering, pagination, sorting, course reassignment, and enrollment statistics.
+- Guarantee atomic multi-table operations (such as student registration with user account creation) using SQLAlchemy transactions with automatic rollback on failure.
+- Protect all endpoints with stateless JWT authentication, bcrypt password hashing, RBAC (`admin` vs `student`), and strict student record ownership verification.
+- Provide full OpenAPI/Swagger documentation, a ready-to-use Postman collection, SQL schema/stored procedure scripts, and an automated Pytest suite.
+
+---
+
+## 4. Technology Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Language** | Python 3.13 |
+| **Web Framework** | FastAPI |
+| **Database** | MySQL 8.0 (InnoDB, `utf8mb4`) |
+| **ORM** | SQLAlchemy 2.0 |
+| **Migrations** | Alembic |
+| **Validation & Settings** | Pydantic v2 & Pydantic Settings |
+| **Authentication** | PyJWT (HS256 JWT) |
+| **Password Hashing** | `bcrypt` |
+| **Testing** | Pytest + HTTPX (`TestClient`) |
+| **API Docs** | Swagger UI (`/docs`), ReDoc (`/redoc`), Postman Collection |
+
+---
+
+## 5. Architecture Overview
+
+EduCore follows a layered, separation-of-concerns architecture:
+
+1. **API Layer (`app/api/v1/`)**: HTTP route definitions, OpenAPI metadata, query/path validation, and dependency injection (`require_admin`, `get_current_user`, `verify_student_access`).
+2. **Schema Layer (`app/schemas/`)**: Pydantic v2 request/response DTOs enforcing strict business validation policies (name characters, email normalization, E.164-compatible phone policy, positive durations, password complexity).
+3. **Service Layer (`app/services/`)**: Core business logic, SQL `JOIN` / aggregation queries, row-level locking (`SELECT ... FOR UPDATE`), and atomic transaction boundaries (`commit` / `rollback`).
+4. **Data & Model Layer (`app/models/`, `app/db/`)**: SQLAlchemy 2.0 declarative models, constraint naming conventions, connection pooling, and session lifecycle management.
+5. **Core & Security (`app/core/`)**: Environment configuration, bcrypt hashing, JWT signing/verification, custom domain exceptions, and centralized JSON error handlers.
+
+---
+
+## 6. Database Schema
+
+### `courses`
+| Column | Type | Constraints |
+| :--- | :--- | :--- |
+| `course_id` | `INT` | Primary Key, Auto Increment |
+| `course_name` | `VARCHAR(150)` | NOT NULL, Indexed |
+| `course_code` | `VARCHAR(50)` | UNIQUE, NOT NULL |
+| `course_duration` | `INT` | NOT NULL, `CHECK (course_duration > 0)` |
+| `duration_unit` | `ENUM('months', 'weeks')` | NOT NULL |
+| `description` | `TEXT` | NULL |
+| `created_at` | `TIMESTAMP` | NOT NULL, Default `CURRENT_TIMESTAMP` |
+| `updated_at` | `TIMESTAMP` | NOT NULL, Default `CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` |
+
+### `students`
+| Column | Type | Constraints |
+| :--- | :--- | :--- |
+| `student_id` | `INT` | Primary Key, Auto Increment |
+| `full_name` | `VARCHAR(150)` | NOT NULL, Indexed |
+| `email` | `VARCHAR(255)` | UNIQUE, NOT NULL |
+| `phone` | `VARCHAR(20)` | NOT NULL |
+| `date_of_birth` | `DATE` | NULL |
+| `address` | `TEXT` | NULL |
+| `course_id` | `INT` | NOT NULL, FK -> `courses.course_id` (`ON UPDATE CASCADE`, `ON DELETE RESTRICT`), Indexed |
+| `created_at` | `TIMESTAMP` | NOT NULL, Default `CURRENT_TIMESTAMP` |
+| `updated_at` | `TIMESTAMP` | NOT NULL, Default `CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` |
+
+### `users`
+| Column | Type | Constraints |
+| :--- | :--- | :--- |
+| `user_id` | `INT` | Primary Key, Auto Increment |
+| `username` | `VARCHAR(50)` | UNIQUE, NOT NULL |
+| `email` | `VARCHAR(255)` | UNIQUE, NOT NULL |
+| `password_hash` | `VARCHAR(255)` | NOT NULL |
+| `role` | `ENUM('admin', 'student')` | NOT NULL |
+| `student_id` | `INT` | NULL, UNIQUE, FK -> `students.student_id` (`ON UPDATE CASCADE`, `ON DELETE CASCADE`) |
+| `is_active` | `BOOLEAN` | NOT NULL, Default `TRUE` |
+| `created_at` | `TIMESTAMP` | NOT NULL, Default `CURRENT_TIMESTAMP` |
+
+---
+
+## 7. Entity Relationships
+
+```
++---------------+         1 : N          +---------------+         1 : 0..1       +---------------+
+|    courses    |-----------------------<|   students    |-----------------------o|     users     |
++---------------+  ON DELETE RESTRICT    +---------------+   ON DELETE CASCADE    +---------------+
+| PK course_id  |  ON UPDATE CASCADE     | PK student_id |   ON UPDATE CASCADE    | PK user_id    |
+| UQ course_code|                        | FK course_id  |                        | FK student_id |
++---------------+                        +---------------+                        +---------------+
+```
+
+- **One-to-Many (`courses` -> `students`)**: One course can have many students; each student is enrolled in exactly one course at a time. `ON DELETE RESTRICT` prevents deleting a course while students remain enrolled.
+- **Optional One-to-One (`students` -> `users`)**: Each student account links to at most one user login. Deleting a student safely removes their linked login without affecting the course or sibling students.
+
+---
+
+## 8. Project Directory Structure
+
+```text
+educore/
+├── alembic/
+│   ├── versions/
+│   │   └── 20261210_0001_initial_schema.py
+│   ├── env.py
+│   └── script.py.mako
+├── app/
+│   ├── api/
+│   │   ├── dependencies.py
+│   │   └── v1/
+│   │       ├── endpoints/
+│   │       │   ├── auth.py
+│   │       │   ├── courses.py
+│   │       │   └── students.py
+│   │       └── router.py
+│   ├── core/
+│   │   ├── config.py
+│   │   ├── exception_handlers.py
+│   │   ├── exceptions.py
+│   │   └── security.py
+│   ├── db/
+│   │   ├── base.py
+│   │   └── session.py
+│   ├── models/
+│   │   ├── course.py
+│   │   ├── student.py
+│   │   └── user.py
+│   ├── schemas/
+│   │   ├── auth.py
+│   │   ├── common.py
+│   │   ├── course.py
+│   │   └── student.py
+│   ├── services/
+│   │   ├── auth_service.py
+│   │   ├── course_service.py
+│   │   └── student_service.py
+│   └── main.py
+├── postman/
+│   └── EduCore.postman_collection.json
+├── scripts/
+│   └── create_admin.py
+├── sql/
+│   ├── schema.sql
+│   ├── seed.sql
+│   └── stored_procedures.sql
+├── tests/
+│   ├── conftest.py
+│   ├── test_auth.py
+│   ├── test_authorization.py
+│   ├── test_courses.py
+│   ├── test_database.py
+│   ├── test_edge_cases.py
+│   └── test_students.py
+├── .env.example
+├── .gitignore
+├── alembic.ini
+├── pytest.ini
+├── requirements.txt
+└── README.md
+```
+
+---
+
+## 9. Installation Instructions
+
+```bash
+git clone <your-repo-url>
+cd educore
+
+# Create and activate virtual environment
+python -m venv .venv
+# Windows (PowerShell):
+.\.venv\Scripts\Activate.ps1
+# Linux/macOS:
+# source .venv/bin/activate
+
+pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+---
+
+## 10. Environment Configuration
+
+Copy `.env.example` to `.env` and fill in your local MySQL credentials and a strong random JWT secret:
+
+```bash
+cp .env.example .env
+```
+
+Generate a cryptographically secure `JWT_SECRET_KEY`:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+---
+
+## 11. Database Setup
+
+Create the MySQL databases and dedicated user:
+
+```sql
+CREATE DATABASE IF NOT EXISTS educore_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS educore_test_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE USER IF NOT EXISTS 'educore_user'@'localhost' IDENTIFIED BY 'your_strong_password';
+GRANT ALL PRIVILEGES ON educore_db.* TO 'educore_user'@'localhost';
+GRANT ALL PRIVILEGES ON educore_test_db.* TO 'educore_user'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+Optional standalone SQL scripts (including stored procedures):
+- Schema DDL: `sql/schema.sql`
+- Stored Procedures: `sql/stored_procedures.sql`
+- Sample Course Seed: `sql/seed.sql`
+
+---
+
+## 12. Migration Instructions
+
+Apply database migrations with Alembic:
+
+```bash
+alembic upgrade head
+```
+
+Create an initial Administrator account securely via CLI:
+
+```bash
+python -m scripts.create_admin --username admin --email admin@educore.example.com
+```
+
+---
+
+## 13. Application Execution
+
+Start the development server with Uvicorn:
+
+```bash
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Interactive documentation is available at:
+- **Swagger UI**: `http://localhost:8000/docs`
+- **ReDoc**: `http://localhost:8000/redoc`
+- **Health Check**: `http://localhost:8000/health`
+
+---
+
+## 14. API Endpoints
+
+### System
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/health` | Public | Application and database connectivity check |
+
+### Authentication (`/api/v1/auth`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/register` | Public | Atomically register student profile + student user (rejects `admin` role with `403`) |
+| `POST` | `/api/v1/auth/login` | Public | Authenticate via username or email and receive JWT |
+| `GET` | `/api/v1/auth/me` | Authenticated | View current user profile (and linked student/course if applicable) |
+
+### Courses (`/api/v1/courses`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/courses` | Admin | Create a course |
+| `GET` | `/api/v1/courses` | Admin / Student | List courses with enrollment counts, search, sorting, pagination |
+| `GET` | `/api/v1/courses/{course_id}` | Admin / Student | Retrieve course details with enrollment count |
+| `GET` | `/api/v1/courses/{course_id}/students` | Admin | Retrieve course with all enrolled students |
+| `GET` | `/api/v1/courses/stats/enrollment` | Admin | Aggregated enrollment statistics across all courses |
+| `PUT` | `/api/v1/courses/{course_id}` | Admin | Update course details |
+| `DELETE` | `/api/v1/courses/{course_id}` | Admin | Safely delete course (`409` if students are enrolled) |
+
+### Students (`/api/v1/students`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/students` | Admin | Register student with assigned course (and optional login account) |
+| `GET` | `/api/v1/students` | Admin | List students with course details, search, `course_id` filter, pagination, sorting |
+| `GET` | `/api/v1/students/{student_id}` | Admin or Owner | View student details with full course info (`403` for other students) |
+| `PUT` | `/api/v1/students/{student_id}` | Admin | Update student profile without changing course |
+| `PATCH` | `/api/v1/students/{student_id}/course` | Admin | Safely reassign student to another course |
+| `DELETE` | `/api/v1/students/{student_id}` | Admin | Safely delete student without affecting course or siblings |
+
+---
+
+## 15. Authentication Instructions
+
+1. Authenticate via `POST /api/v1/auth/login` using your `username` (or `email`) and `password`.
+2. Copy the returned `access_token`.
+3. Include the header `Authorization: Bearer <access_token>` on protected requests (or click **Authorize** in Swagger UI and paste the token).
+
+---
+
+## 16. Testing Instructions
+
+Run the complete automated test suite using an isolated test database:
+
+```bash
+# Default isolated SQLite test DB (with foreign key constraints enabled):
+pytest
+
+# Or run directly against an isolated MySQL test database:
+# Windows PowerShell:
+$env:TEST_DATABASE_URL="mysql+pymysql://educore_user:your_strong_password@localhost:3306/educore_test_db?charset=utf8mb4"
+pytest --cov=app --cov-report=term-missing
+```
+
+Test markers:
+- `pytest -m positive` – Positive functional flows
+- `pytest -m negative` – Validation and error handling
+- `pytest -m authz` – Role-based access control & ownership isolation
+- `pytest -m database` – Foreign keys, unique/check constraints, and transaction rollback
+- `pytest -m edge` – Empty states, pagination bounds, repeated deletes, and concurrency
+
+---
+
+## 17. Sample API Requests and Responses
+
+### Create Course (`POST /api/v1/courses`)
+**Request:**
+```json
+{
+  "course_name": "Backend Engineering with FastAPI",
+  "course_code": "CS-BE-101",
+  "course_duration": 6,
+  "duration_unit": "months",
+  "description": "REST APIs, SQLAlchemy ORM, MySQL, JWT auth, and testing."
+}
+```
+**Response (`201 Created`):**
+```json
+{
+  "course_id": 1,
+  "course_name": "Backend Engineering with FastAPI",
+  "course_code": "CS-BE-101",
+  "course_duration": 6,
+  "duration_unit": "months",
+  "description": "REST APIs, SQLAlchemy ORM, MySQL, JWT auth, and testing.",
+  "enrolled_students_count": 0,
+  "created_at": "2026-12-10T12:00:00",
+  "updated_at": "2026-12-10T12:00:00"
+}
+```
+
+### Register Student (`POST /api/v1/students`)
+**Request:**
+```json
+{
+  "full_name": "Aarav Sharma",
+  "email": "aarav.sharma@educore.example.com",
+  "phone": "+919876543210",
+  "date_of_birth": "2002-05-14",
+  "address": "42 Residency Road, Pune",
+  "course_id": 1
+}
+```
+**Response (`201 Created`):**
+```json
+{
+  "student_id": 1,
+  "full_name": "Aarav Sharma",
+  "email": "aarav.sharma@educore.example.com",
+  "phone": "+919876543210",
+  "date_of_birth": "2002-05-14",
+  "address": "42 Residency Road, Pune",
+  "course_id": 1,
+  "course": {
+    "course_id": 1,
+    "course_name": "Backend Engineering with FastAPI",
+    "course_code": "CS-BE-101",
+    "course_duration": 6,
+    "duration_unit": "months",
+    "description": "REST APIs, SQLAlchemy ORM, MySQL, JWT auth, and testing."
+  },
+  "created_at": "2026-12-10T12:05:00",
+  "updated_at": "2026-12-10T12:05:00"
+}
+```
+
+### Standardized Error Response (`409 Conflict`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "CONFLICT",
+    "message": "Cannot delete course 'CS-BE-101' because 1 student(s) are currently enrolled. Reassign or remove enrolled students first.",
+    "status_code": 409,
+    "path": "/api/v1/courses/1",
+    "timestamp": "2026-12-10T12:10:00+00:00"
+  }
+}
+```
+
+---
+
+## 18. Swagger and Postman Verification
+
+- Import `postman/EduCore.postman_collection.json` into Postman and run requests in sequence (Admin Login -> Create Course -> Create Student -> Reassign/Stats).
+- Open `http://localhost:8000/docs` in your browser to explore and test endpoints interactively via Swagger UI.
+- *(Add your local Swagger UI and Postman test screenshots in a `docs/screenshots/` directory when publishing to GitHub.)*
+
+---
+
+## 19. Future Enhancements
+
+- Refresh token rotation and token revocation blocklist (Redis).
+- Course prerequisites, multi-course enrollment (many-to-many junction table), and term/cohort scheduling.
+- CSV/PDF enrollment report exports and asynchronous email notifications on enrollment or course reassignment.
+- Docker Compose configuration for one-command FastAPI + MySQL startup.
