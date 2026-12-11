@@ -272,13 +272,24 @@ def reassign_student_course(
     return get_student_by_id(db, student_id)
 
 
-def delete_student(db: Session, student_id: int) -> None:
-    """Safely delete a student and their linked user account without deleting the course."""
+def delete_student(
+    db: Session, student_id: int, *, restrict_if_enrolled: bool = False
+) -> None:
+    """Safely delete a student and their linked user account without deleting the course.
+
+    When ``restrict_if_enrolled`` is True, deletion is blocked with HTTP 409 Conflict
+    if the student is currently associated with a course.
+    """
     student = db.scalar(
         select(Student).where(Student.student_id == student_id).with_for_update()
     )
     if student is None:
         raise ResourceNotFoundError(f"Student with ID {student_id} was not found.")
+
+    if restrict_if_enrolled and student.course_id is not None:
+        raise ConflictError(
+            f"Cannot delete student '{student.full_name}' because they are currently enrolled in course ID {student.course_id}."
+        )
 
     try:
         linked_user = db.scalar(select(User).where(User.student_id == student_id))

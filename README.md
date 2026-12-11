@@ -156,6 +156,17 @@ educore/
 │   ├── app.js
 │   ├── index.html
 │   └── styles.css
+├── output/
+│   ├── 01_login_portal_admin_student_selector.png
+│   ├── 02_admin_dashboard_and_create_course.png
+│   ├── 03_admin_course_enrolled_students.png
+│   ├── 04_admin_students_list_with_courses.png
+│   ├── 05_admin_update_and_reassign_course.png
+│   ├── 06_admin_restrict_enrolled_delete_409.png
+│   ├── 07_student_login_portal_and_course.png
+│   ├── 08_swagger_ui_students_api_200.png
+│   ├── 09_swagger_ui_student_rbac_403.png
+│   └── 10_swagger_ui_enrollment_stats_200.png
 ├── postman/
 │   └── EduCore.postman_collection.json
 ├── scripts/
@@ -305,12 +316,17 @@ Interactive UI and API documentation are available at:
 | `GET` | `/api/v1/students/{student_id}` | Admin or Owner | View student details with full course info (`403` for other students) |
 | `PUT` | `/api/v1/students/{student_id}` | Admin | Update student profile without changing course |
 | `PATCH` | `/api/v1/students/{student_id}/course` | Admin | Safely reassign student to another course |
-| `DELETE` | `/api/v1/students/{student_id}` | Admin | Safely delete student without affecting course or siblings |
+| `DELETE` | `/api/v1/students/{student_id}` | Admin | Safely delete student without affecting course or siblings (or pass `?restrict_if_enrolled=true` to return `409` if enrolled) |
 
 ---
 
 ## 15. Authentication Instructions
 
+### Web Dashboard (`http://localhost:8000/`)
+- **Admin Login**: On the **Sign In** tab, select **Admin Login** under *Login Portal Role* and sign in with your administrator credentials (created via `scripts/create_admin.py`, e.g., `admin`). Opens the full Admin Workspace.
+- **Student Login**: Select **Student Login** under *Login Portal Role* and sign in with any registered student's `username` or `email` and `password` (or create an account on the **Student Registration** tab). Opens the personal Student Portal.
+
+### API / Swagger UI (`http://localhost:8000/docs`)
 1. Authenticate via `POST /api/v1/auth/login` using your `username` (or `email`) and `password`.
 2. Copy the returned `access_token`.
 3. Include the header `Authorization: Bearer <access_token>` on protected requests (or click **Authorize** in Swagger UI and paste the token).
@@ -422,14 +438,26 @@ Test markers:
 ## 18. Swagger, Frontend, and Postman Verification
 
 - **Postman Collection**: Import `postman/EduCore.postman_collection.json` into Postman and run requests in sequence (Admin Login -> Create Course -> Create Student -> Reassign/Stats).
-- **Automated MySQL Test Suite**: All **52** Pytest cases (API, RBAC, MySQL constraints, stored procedures, edge cases, concurrency, and frontend routes) pass against `educore_test_db` on MySQL 8.0.41 (`88%` coverage).
-- **EduCore Web Dashboard (`http://localhost:8000/`)**:
+- **Automated MySQL Test Suite**: All **53** Pytest cases (API, RBAC, MySQL constraints, stored procedures, edge cases, concurrency, and frontend routes) pass against `educore_test_db` on MySQL 8.0.41 (`88%` coverage).
+- **All Live Operation Screenshots (`output/` folder)**:
+  1. **Login Portal (Admin / Student Role Selection)**: [01_login_portal_admin_student_selector.png](output/01_login_portal_admin_student_selector.png)
+  2. **Admin Dashboard & Create Course**: [02_admin_dashboard_and_create_course.png](output/02_admin_dashboard_and_create_course.png)
+  3. **Admin View Course Enrolled Students**: [03_admin_course_enrolled_students.png](output/03_admin_course_enrolled_students.png)
+  4. **Admin Students List & Course Registration**: [04_admin_students_list_with_courses.png](output/04_admin_students_list_with_courses.png)
+  5. **Admin Update Student & Reassign Course**: [05_admin_update_and_reassign_course.png](output/05_admin_update_and_reassign_course.png)
+  6. **Admin Restricted Student Deletion (`409 Conflict`)**: [06_admin_restrict_enrolled_delete_409.png](output/06_admin_restrict_enrolled_delete_409.png)
+  7. **Student Login Portal & Assigned Course**: [07_student_login_portal_and_course.png](output/07_student_login_portal_and_course.png)
+  8. **Swagger UI — Students API (`200 OK`)**: [08_swagger_ui_students_api_200.png](output/08_swagger_ui_students_api_200.png)
+  9. **Swagger UI — Student RBAC Enforcement (`403 Forbidden`)**: [09_swagger_ui_student_rbac_403.png](output/09_swagger_ui_student_rbac_403.png)
+  10. **Swagger UI — Enrollment Statistics (`200 OK`)**: [10_swagger_ui_enrollment_stats_200.png](output/10_swagger_ui_enrollment_stats_200.png)
 
-  ![EduCore Admin Workspace Dashboard](docs/screenshots/frontend_admin_dashboard.png)
+  ![EduCore Login Role Selection](output/01_login_portal_admin_student_selector.png)
 
-- **Swagger UI Live API Verification (`http://localhost:8000/docs`)**:
+  ![EduCore Admin Workspace Dashboard](output/02_admin_dashboard_and_create_course.png)
 
-  ![Swagger UI Live API Execution](docs/screenshots/swagger_api_verification.png)
+  ![EduCore Student Portal](output/07_student_login_portal_and_course.png)
+
+  ![Swagger UI Live API Execution](output/08_swagger_ui_students_api_200.png)
 
 ---
 

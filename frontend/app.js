@@ -9,6 +9,7 @@
   const state = {
     token: localStorage.getItem(TOKEN_STORAGE_KEY) || null,
     user: null,
+    loginRole: "admin",
     allCoursesCache: [],
     adminCourses: {
       page: 1,
@@ -325,6 +326,28 @@
     $("register-form").classList.toggle("hidden", isLogin);
   }
 
+  function switchLoginRole(role) {
+    state.loginRole = role === "student" ? "student" : "admin";
+    const isAdmin = state.loginRole === "admin";
+
+    $("role-btn-admin").classList.toggle("active", isAdmin);
+    $("role-btn-student").classList.toggle("active", !isAdmin);
+    $("role-btn-admin").setAttribute("aria-pressed", String(isAdmin));
+    $("role-btn-student").setAttribute("aria-pressed", String(!isAdmin));
+
+    const identifierInput = $("login-identifier");
+    const hintBox = $("login-role-hint");
+    if (isAdmin) {
+      identifierInput.placeholder = "e.g. admin or admin@educore.example.com";
+      hintBox.textContent =
+        "Administrator access: manage courses, register students, reassign courses, and view enrollment statistics.";
+    } else {
+      identifierInput.placeholder = "e.g. aarav.sharma or priya.nair@educore.example.com";
+      hintBox.textContent =
+        "Student portal access: view your personal profile, assigned course details, and course catalog.";
+    }
+  }
+
   async function handleLoginSubmit(event) {
     event.preventDefault();
     const identifier = $("login-identifier").value.trim();
@@ -343,6 +366,16 @@
         auth: false,
         body: { username: identifier, password },
       });
+      if (result.user.role !== state.loginRole) {
+        const expectedLabel = result.user.role === "admin" ? "Admin Login" : "Student Login";
+        showToast(
+          "Wrong Login Portal Selected",
+          `This account has role '${result.user.role}'. Switch to '${expectedLabel}' above to sign in.`,
+          "error",
+          6000
+        );
+        return;
+      }
       saveToken(result.access_token);
       state.user = result.user;
       $("login-form").reset();
@@ -388,6 +421,7 @@
       $("register-form").reset();
       $("reg-course-id").value = "1";
       $("login-identifier").value = created.username;
+      switchLoginRole("student");
       switchAuthTab("signin");
     } catch (err) {
       showToast("Registration Failed", err.message, "error");
@@ -1155,9 +1189,20 @@
     content.appendChild(
       el("div", {
         className: "danger-callout",
-        text: `Remove "${student.full_name}" (${student.email})? This deletes the student record and any linked login credentials without affecting the course.`,
+        text: `Remove "${student.full_name}" (${student.email})? By default, this safely deletes the student record and linked login credentials without affecting course ${student.course.course_code}.`,
       })
     );
+
+    const restrictCheckbox = el("input", {
+      attrs: { type: "checkbox", id: "restrict-enrolled-delete" },
+    });
+    const restrictLabel = el("label", { className: "checkbox-row", attrs: { for: "restrict-enrolled-delete" } }, [
+      restrictCheckbox,
+      el("span", {
+        text: "Restrict deletion if student is associated with a course (returns HTTP 409 Conflict)",
+      }),
+    ]);
+    content.appendChild(restrictLabel);
 
     const confirmBtn = el("button", {
       className: "btn btn-danger",
@@ -1173,14 +1218,17 @@
 
     confirmBtn.addEventListener("click", async () => {
       confirmBtn.disabled = true;
+      const restrict = restrictCheckbox.checked;
+      const query = restrict ? "?restrict_if_enrolled=true" : "";
       try {
-        await apiRequest(`/api/v1/students/${student.student_id}`, { method: "DELETE" });
+        await apiRequest(`/api/v1/students/${student.student_id}${query}`, { method: "DELETE" });
         closeModal();
         showToast("Student Deleted", `${student.full_name} was removed.`, "success");
         await loadAdminWorkspace();
       } catch (err) {
         closeModal();
-        showToast("Delete Failed", err.message, "error");
+        const title = err.status === 409 ? "Deletion Restricted (409)" : "Delete Failed";
+        showToast(title, err.message, "error", 6500);
       }
     });
 
@@ -1326,6 +1374,8 @@
 
     $("tab-signin").addEventListener("click", () => switchAuthTab("signin"));
     $("tab-register").addEventListener("click", () => switchAuthTab("register"));
+    $("role-btn-admin").addEventListener("click", () => switchLoginRole("admin"));
+    $("role-btn-student").addEventListener("click", () => switchLoginRole("student"));
     $("login-form").addEventListener("submit", handleLoginSubmit);
     $("register-form").addEventListener("submit", handleRegisterSubmit);
 

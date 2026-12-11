@@ -132,13 +132,40 @@
             <!-- Sign In Form -->
             <form id="login-form" class="auth-form" novalidate>
               <div class="form-group">
+                <label>Login Portal Role</label>
+                <div class="role-selector" role="radiogroup" aria-label="Select login role">
+                  <button
+                    type="button"
+                    id="role-btn-admin"
+                    class="role-selector-btn active"
+                    data-role="admin"
+                    aria-pressed="true"
+                  >
+                    Admin Login
+                  </button>
+                  <button
+                    type="button"
+                    id="role-btn-student"
+                    class="role-selector-btn"
+                    data-role="student"
+                    aria-pressed="false"
+                  >
+                    Student Login
+                  </button>
+                </div>
+                <div id="login-role-hint" class="role-hint-box">
+                  Administrator access: manage courses, register students, reassign courses, and view enrollment statistics.
+                </div>
+              </div>
+
+              <div class="form-group">
                 <label for="login-identifier">Username or Email</label>
                 <input
                   id="login-identifier"
                   name="identifier"
                   type="text"
                   autocomplete="username"
-                  placeholder="e.g. admin or priya.nair@educore.example.com"
+                  placeholder="e.g. admin or admin@educore.example.com"
                   required
                 />
               </div>

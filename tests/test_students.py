@@ -174,6 +174,34 @@ def test_delete_student_safely_preserves_course_and_siblings(
     assert sibling_resp.status_code == 200
 
 
+@pytest.mark.positive
+def test_delete_student_restrict_if_enrolled_option(
+    client: TestClient,
+    admin_headers: dict[str, str],
+    student_account: tuple[Student, User],
+) -> None:
+    student, _ = student_account
+
+    restricted_resp = client.delete(
+        f"/api/v1/students/{student.student_id}?restrict_if_enrolled=true",
+        headers=admin_headers,
+    )
+    assert restricted_resp.status_code == 409
+    assert "enrolled" in restricted_resp.json()["error"]["message"].lower()
+
+    # Student remains intact after restricted attempt
+    check_resp = client.get(
+        f"/api/v1/students/{student.student_id}", headers=admin_headers
+    )
+    assert check_resp.status_code == 200
+
+    # Default cascade/safe delete succeeds
+    safe_del_resp = client.delete(
+        f"/api/v1/students/{student.student_id}", headers=admin_headers
+    )
+    assert safe_del_resp.status_code == 204
+
+
 @pytest.mark.negative
 def test_register_student_duplicate_email_and_invalid_course_rejected(
     client: TestClient,

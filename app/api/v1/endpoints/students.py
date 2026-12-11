@@ -186,20 +186,28 @@ def reassign_student_course(
     summary="Safely delete a student (Admin only)",
     description=(
         "Deletes a student and any linked student login credentials inside a transaction "
-        "without deleting the associated course or other students."
+        "without deleting the associated course or other students. Set 'restrict_if_enrolled=true' "
+        "to block deletion with HTTP 409 if the student is assigned to a course."
     ),
     responses={
         204: {"description": "Student deleted successfully"},
         401: {"description": "Authentication required"},
         403: {"description": "Admin role required"},
         404: {"description": "Student not found"},
+        409: {"description": "Deletion restricted because student is enrolled in a course"},
     },
 )
 def delete_student(
     student_id: int = Path(..., gt=0, description="Positive integer student ID."),
+    restrict_if_enrolled: bool = Query(
+        default=False,
+        description="When true, restricts deletion if the student is associated with a course.",
+    ),
     _: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> Response:
-    """Delete a student safely (Admin only)."""
-    student_service.delete_student(db, student_id)
+    """Delete a student safely or restrict when enrolled (Admin only)."""
+    student_service.delete_student(
+        db, student_id, restrict_if_enrolled=restrict_if_enrolled
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
